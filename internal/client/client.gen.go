@@ -18,6 +18,93 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BudgetLimitPeriod.
+const (
+	Day   BudgetLimitPeriod = "day"
+	Month BudgetLimitPeriod = "month"
+	Week  BudgetLimitPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the BudgetLimitPeriod enum.
+func (e BudgetLimitPeriod) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Month:
+		return true
+	case Week:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BudgetLimitUnit.
+const (
+	BudgetLimitUnitTokens BudgetLimitUnit = "tokens"
+	BudgetLimitUnitUsd    BudgetLimitUnit = "usd"
+)
+
+// Valid indicates whether the value is a known member of the BudgetLimitUnit enum.
+func (e BudgetLimitUnit) Valid() bool {
+	switch e {
+	case BudgetLimitUnitTokens:
+		return true
+	case BudgetLimitUnitUsd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostModelBasis.
+const (
+	List       CostModelBasis = "list"
+	Negotiated CostModelBasis = "negotiated"
+	Unpriced   CostModelBasis = "unpriced"
+)
+
+// Valid indicates whether the value is a known member of the CostModelBasis enum.
+func (e CostModelBasis) Valid() bool {
+	switch e {
+	case List:
+		return true
+	case Negotiated:
+		return true
+	case Unpriced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostModelSort.
+const (
+	CostModelSortApiValue CostModelSort = "api_value"
+	CostModelSortModel    CostModelSort = "model"
+	CostModelSortSpend    CostModelSort = "spend"
+	CostModelSortTokens   CostModelSort = "tokens"
+	CostModelSortVendor   CostModelSort = "vendor"
+)
+
+// Valid indicates whether the value is a known member of the CostModelSort enum.
+func (e CostModelSort) Valid() bool {
+	switch e {
+	case CostModelSortApiValue:
+		return true
+	case CostModelSortModel:
+		return true
+	case CostModelSortSpend:
+		return true
+	case CostModelSortTokens:
+		return true
+	case CostModelSortVendor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GovernanceAction.
 const (
 	Advise       GovernanceAction = "advise"
@@ -148,6 +235,168 @@ func (e ThreatDetectionRuleSortBy) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// BudgetLimit defines model for BudgetLimit.
+type BudgetLimit struct {
+	// Below The upper bound of a band (`>= value && < below`); absent when the
+	// policy has none.
+	Below *int64 `json:"below,omitempty"`
+
+	// Measure The `context.usage.<period>` field compared, e.g. `tokens`,
+	// `usd_cents` or `vendor_usd_cents`.
+	Measure string `json:"measure"`
+
+	// Period The calendar UTC period the measure totals; weeks start on Monday.
+	Period BudgetLimitPeriod `json:"period"`
+
+	// Scope The dimension the policy pins with `context.usage.<dimension> ==`:
+	// `agent`, `vendor`, `model` or `platform`; empty when it pins none.
+	Scope string `json:"scope"`
+
+	// ScopeValue The value the scope is pinned to; empty without a scope.
+	ScopeValue string `json:"scope_value"`
+
+	// Strict The bound is `>` rather than `>=`.
+	Strict bool `json:"strict"`
+
+	// Unit `usd` limits are in US cents.
+	Unit BudgetLimitUnit `json:"unit"`
+
+	// Value The lower bound the policy fires at.
+	Value int64 `json:"value"`
+}
+
+// BudgetLimitPeriod The calendar UTC period the measure totals; weeks start on Monday.
+type BudgetLimitPeriod string
+
+// BudgetLimitUnit `usd` limits are in US cents.
+type BudgetLimitUnit string
+
+// BudgetPerson defines model for BudgetPerson.
+type BudgetPerson struct {
+	// Blocked Firings this period that stopped the call (block, block_session or correct).
+	Blocked int64 `json:"blocked"`
+
+	// DisplayName The name a directory connection gives the person, else the email.
+	DisplayName string    `json:"display_name"`
+	Email       string    `json:"email"`
+	LastFiredAt time.Time `json:"last_fired_at"`
+
+	// Remaining How much of the limit is left, never below 0; null when the policy has no limit.
+	Remaining *int64 `json:"remaining"`
+
+	// Used The person's usage this period in the limit's measure, tokens or US
+	// cents; null when the policy has no limit. A split measure the policy
+	// does not pin to one value counts the person's largest share.
+	Used *int64 `json:"used"`
+
+	// UserUri The person's user URI, `user://email/<email>`.
+	UserUri string `json:"user_uri"`
+
+	// Warned Firings this period that let the call run (alert, advise or ask).
+	Warned int64 `json:"warned"`
+}
+
+// BudgetPolicy defines model for BudgetPolicy.
+type BudgetPolicy struct {
+	// Action What a policy does when it matches. `alert` records the match; `advise`
+	// lets the call run and puts the policy's `response_message` in the model's
+	// context; `correct` stops the call and hands the model `response_message`
+	// as the reason, so it retries with the safe form; `ask` puts the call to
+	// the developer and denies only if nobody can be reached; `block` denies the
+	// tool call or prompt in flight; `block_session` denies it and blocks every
+	// later call in the session, permanently. `correct` and `advise` require a
+	// non-blank `response_message`.
+	Action  GovernanceAction `json:"action"`
+	Enabled bool             `json:"enabled"`
+
+	// Limit The usage limit the policy's `when` condition compares; null when it
+	// compares no `context.usage` measure to a number.
+	Limit *BudgetLimit `json:"limit"`
+
+	// People The people the policy fired on this period, most recent firing first.
+	People []BudgetPerson `json:"people"`
+
+	// PeriodEnd When the period restarts.
+	PeriodEnd time.Time `json:"period_end"`
+
+	// PeriodStart Start of the limit's current calendar UTC period, from which firings are counted.
+	PeriodStart time.Time `json:"period_start"`
+
+	// PolicyId The governance policy's identifier, an opaque uuid.
+	PolicyId openapi_types.UUID `json:"policy_id"`
+	Title    string             `json:"title"`
+}
+
+// BudgetPolicyList Every budget policy. Not paginated, so it carries no pagination metadata.
+type BudgetPolicyList struct {
+	Data []BudgetPolicy `json:"data"`
+}
+
+// CostModelBasis How a metered call to the model is priced now; see the models operation.
+type CostModelBasis string
+
+// CostModelSort What models are ranked by. Defaults to `spend`. The amounts rank as
+// `CostUsageSort` ranks them; `model` and `vendor` rank A to Z, case
+// ignored. `sort_order` reverses any of them, and a tie breaks on model,
+// then vendor.
+type CostModelSort string
+
+// CostModelUsage defines model for CostModelUsage.
+type CostModelUsage struct {
+	// ApiValueMicros What the period's calls cost or would cost at API prices, seats included.
+	ApiValueMicros int64 `json:"api_value_micros"`
+
+	// Basis How a metered call to the model is priced now; see the models operation.
+	Basis CostModelBasis `json:"basis"`
+
+	// ListPrice The list price in effect now that the model matches, as the
+	// list-price lookup returns it; null when none matches.
+	ListPrice *ListPrice `json:"list_price"`
+
+	// Model The model as agents report it.
+	Model string `json:"model"`
+
+	// NegotiatedRateId The negotiated rate in effect now; null when none is.
+	NegotiatedRateId *openapi_types.UUID `json:"negotiated_rate_id"`
+
+	// SpendMicros Cost of the period's metered calls, in millionths of a US dollar.
+	SpendMicros int64      `json:"spend_micros"`
+	Tokens      CostTokens `json:"tokens"`
+
+	// Vendor The vendor the usage reports, e.g. `anthropic`; "" when it reports none.
+	Vendor string `json:"vendor"`
+}
+
+// CostModelsReport defines model for CostModelsReport.
+type CostModelsReport struct {
+	Data       []CostModelUsage `json:"data"`
+	HasNext    bool             `json:"has_next"`
+	HasPrev    bool             `json:"has_prev"`
+	NextCursor *string          `json:"next_cursor,omitempty"`
+
+	// Period Whole UTC days, both ends included.
+	Period     CostPeriod `json:"period"`
+	PrevCursor *string    `json:"prev_cursor,omitempty"`
+}
+
+// CostPeriod Whole UTC days, both ends included.
+type CostPeriod struct {
+	From openapi_types.Date `json:"from"`
+	To   openapi_types.Date `json:"to"`
+}
+
+// CostTokens defines model for CostTokens.
+type CostTokens struct {
+	CacheRead  int64 `json:"cache_read"`
+	CacheWrite int64 `json:"cache_write"`
+	Input      int64 `json:"input"`
+	Output     int64 `json:"output"`
+	Reasoning  int64 `json:"reasoning"`
+
+	// Total Input, output and cache writes, as budgets count; cache reads are left out.
+	Total int64 `json:"total"`
 }
 
 // CustomDeviceGroup A custom (admin-defined) endpoint group.
@@ -489,6 +738,105 @@ type GovernancePolicyUpdate struct {
 	Title            *string   `json:"title,omitempty"`
 }
 
+// ListPrice defines model for ListPrice.
+type ListPrice struct {
+	// EffectiveFrom When this price took effect.
+	EffectiveFrom time.Time `json:"effective_from"`
+
+	// MatchedModel The list price's own model id, the key the request matched.
+	MatchedModel string `json:"matched_model"`
+
+	// Model The model as requested.
+	Model string `json:"model"`
+
+	// Rates A model's token prices, in US dollars per million tokens. Reasoning tokens
+	// are priced as output. A price left out falls back to the model's list price;
+	// failing that, cache reads and 5-minute cache writes are priced at `input` and
+	// 1-hour cache writes at `cache_write_5m`.
+	Rates ModelRates `json:"rates"`
+
+	// Source Where the price came from, `litellm` or `embedded` (the snapshot shipped with Manifold).
+	Source string `json:"source"`
+}
+
+// ModelRateTier Prices for a request whose input, cache read and cache write tokens together
+// exceed `above_input_tokens`. A cache price the tier leaves out is the base one.
+type ModelRateTier struct {
+	AboveInputTokens int64    `json:"above_input_tokens"`
+	CacheRead        *float64 `json:"cache_read,omitempty"`
+	CacheWrite1h     *float64 `json:"cache_write_1h,omitempty"`
+	CacheWrite5m     *float64 `json:"cache_write_5m,omitempty"`
+	Input            float64  `json:"input"`
+	Output           float64  `json:"output"`
+}
+
+// ModelRates A model's token prices, in US dollars per million tokens. Reasoning tokens
+// are priced as output. A price left out falls back to the model's list price;
+// failing that, cache reads and 5-minute cache writes are priced at `input` and
+// 1-hour cache writes at `cache_write_5m`.
+type ModelRates struct {
+	CacheRead    *float64 `json:"cache_read,omitempty"`
+	CacheWrite1h *float64 `json:"cache_write_1h,omitempty"`
+	CacheWrite5m *float64 `json:"cache_write_5m,omitempty"`
+
+	// FastMultiplier Scales token prices for a call served in fast mode; 2 when neither this nor the list price sets one.
+	FastMultiplier *float64 `json:"fast_multiplier,omitempty"`
+	Input          float64  `json:"input"`
+	Output         float64  `json:"output"`
+
+	// Tiers Long-context prices, by ascending threshold. The highest tier a request
+	// exceeds prices the whole request.
+	Tiers *[]ModelRateTier `json:"tiers,omitempty"`
+
+	// UsMultiplier Scales token prices for a call served by US-only inference; 1.1 when neither this nor the list price sets one.
+	UsMultiplier *float64 `json:"us_multiplier,omitempty"`
+}
+
+// NegotiatedRate defines model for NegotiatedRate.
+type NegotiatedRate struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// CreatedBy Who added the rate; empty when unknown.
+	CreatedBy     string             `json:"created_by"`
+	EffectiveFrom time.Time          `json:"effective_from"`
+	Id            openapi_types.UUID `json:"id"`
+	Model         string             `json:"model"`
+	Note          string             `json:"note"`
+
+	// Rates A model's token prices, in US dollars per million tokens. Reasoning tokens
+	// are priced as output. A price left out falls back to the model's list price;
+	// failing that, cache reads and 5-minute cache writes are priced at `input` and
+	// 1-hour cache writes at `cache_write_5m`.
+	Rates     ModelRates `json:"rates"`
+	UpdatedAt time.Time  `json:"updated_at"`
+
+	// UpdatedBy Who last wrote the rate; empty when unknown.
+	UpdatedBy string `json:"updated_by"`
+}
+
+// NegotiatedRateList Every matching rate. Not paginated, so it carries no pagination metadata.
+type NegotiatedRateList struct {
+	Data []NegotiatedRate `json:"data"`
+}
+
+// NegotiatedRateWrite defines model for NegotiatedRateWrite.
+type NegotiatedRateWrite struct {
+	// EffectiveFrom RFC 3339 instant the rate applies from.
+	EffectiveFrom time.Time `json:"effective_from"`
+
+	// Model The model as agents report it, e.g. `claude-opus-4-5`.
+	Model string `json:"model"`
+
+	// Note Free text, e.g. the agreement the rate comes from.
+	Note *string `json:"note,omitempty"`
+
+	// Rates A model's token prices, in US dollars per million tokens. Reasoning tokens
+	// are priced as output. A price left out falls back to the model's list price;
+	// failing that, cache reads and 5-minute cache writes are priced at `input` and
+	// 1-hour cache writes at `cache_write_5m`.
+	Rates ModelRates `json:"rates"`
+}
+
 // Problem RFC 7807 Problem Details with Manifold extensions.
 type Problem struct {
 	// Code Machine-readable discriminator for the top-level Problem `code` field.
@@ -524,6 +872,14 @@ type Problem struct {
 	//     exist
 	//   - `trace_not_found`      — requested trace does not exist
 	//   - `event_not_found`      — requested event does not exist
+	//   - `negotiated_rate_not_found` — requested negotiated rate does not exist
+	//   - `list_price_not_found` — no list price matches the model at that time
+	//   - `cost_tracking_disabled` — cost tracking is not enabled on this
+	//     instance, so the cost endpoints do not exist here
+	//
+	// Conflicts:
+	//   - `negotiated_rate_exists` — the model already has a negotiated rate
+	//     taking effect at that `effective_from`
 	//
 	// Manifest:
 	//   - `manifest_unsupported_uri`   — URI scheme carries no manifest data
@@ -532,6 +888,10 @@ type Problem struct {
 	//   - `manifest_version_unscanned` — the pinned version is installed but
 	//     has no scan result yet. Distinct from `manifest_not_found`: the pin
 	//     is valid and a later scan may fill it in, so retrying is meaningful
+	//
+	// Capacity:
+	//   - `cost_exports_busy`    — as many cost exports as this server runs
+	//     at once are running; retry after `Retry-After` seconds
 	//
 	// Server-side failures:
 	//   - `internal_error`       — unexpected server-side failure
@@ -578,6 +938,14 @@ type Problem struct {
 //     exist
 //   - `trace_not_found`      — requested trace does not exist
 //   - `event_not_found`      — requested event does not exist
+//   - `negotiated_rate_not_found` — requested negotiated rate does not exist
+//   - `list_price_not_found` — no list price matches the model at that time
+//   - `cost_tracking_disabled` — cost tracking is not enabled on this
+//     instance, so the cost endpoints do not exist here
+//
+// Conflicts:
+//   - `negotiated_rate_exists` — the model already has a negotiated rate
+//     taking effect at that `effective_from`
 //
 // Manifest:
 //   - `manifest_unsupported_uri`   — URI scheme carries no manifest data
@@ -586,6 +954,10 @@ type Problem struct {
 //   - `manifest_version_unscanned` — the pinned version is installed but
 //     has no scan result yet. Distinct from `manifest_not_found`: the pin
 //     is valid and a later scan may fill it in, so retrying is meaningful
+//
+// Capacity:
+//   - `cost_exports_busy`    — as many cost exports as this server runs
+//     at once are running; retry after `Retry-After` seconds
 //
 // Server-side failures:
 //   - `internal_error`       — unexpected server-side failure
@@ -674,6 +1046,15 @@ type ThreatDetectionRuleUpdate struct {
 	Severity *SeverityInput `json:"severity,omitempty"`
 }
 
+// CostModelsSortParam What models are ranked by. Defaults to `spend`. The amounts rank as
+// `CostUsageSort` ranks them; `model` and `vendor` rank A to Z, case
+// ignored. `sort_order` reverses any of them, and a tie breaks on model,
+// then vendor.
+type CostModelsSortParam = CostModelSort
+
+// CostSortOrderParam Sort direction. Defaults to `desc`.
+type CostSortOrderParam = SortOrder
+
 // CursorParam defines model for CursorParam.
 type CursorParam = string
 
@@ -683,8 +1064,14 @@ type IfMatchParam = string
 // LimitParam defines model for LimitParam.
 type LimitParam = int
 
+// NegotiatedRateIdParam defines model for NegotiatedRateIdParam.
+type NegotiatedRateIdParam = openapi_types.UUID
+
 // BadRequest RFC 7807 Problem Details with Manifold extensions.
 type BadRequest = Problem
+
+// Conflict RFC 7807 Problem Details with Manifold extensions.
+type Conflict = Problem
 
 // Forbidden RFC 7807 Problem Details with Manifold extensions.
 type Forbidden = Problem
@@ -703,6 +1090,52 @@ type TooManyRequests = Problem
 
 // Unauthorized RFC 7807 Problem Details with Manifold extensions.
 type Unauthorized = Problem
+
+// GetListPriceParams defines parameters for GetListPrice.
+type GetListPriceParams struct {
+	// Model The model as agents report it.
+	Model string `form:"model" json:"model"`
+
+	// At RFC 3339 instant to price at. Defaults to now.
+	At *time.Time `form:"at,omitempty" json:"at,omitempty"`
+}
+
+// ListCostModelsParams defines parameters for ListCostModels.
+type ListCostModelsParams struct {
+	// From First UTC day, included. Defaults to 29 days before `to`, a 30-day period.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last UTC day, included. Defaults to today. The period spans at most 400 days.
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Only the models whose id or vendor contains this, in any case. It is
+	// matched literally: `%` and `_` are not wildcards. Empty keeps every
+	// model.
+	Q    *string              `form:"q,omitempty" json:"q,omitempty"`
+	Sort *CostModelsSortParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// SortOrder The direction `sort` ranks in. Defaults to `desc`, largest first, for an
+	// amount and to `asc`, A to Z, for a name. A cursor walks the direction
+	// it was minted in.
+	SortOrder *CostSortOrderParam `form:"sort_order,omitempty" json:"sort_order,omitempty"`
+	Limit     *LimitParam         `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque cursor from a previous page's `next_cursor` (walks forward) or
+	// `prev_cursor` (walks backward). Each token carries its own direction, so
+	// one parameter serves both; omit it for the first page.
+	//
+	// A cursor is bound to the filter set and sort it was issued for. Replaying
+	// one under a different combination is rejected with 400
+	// `cursor_inconsistent` rather than silently restarting the walk, which on
+	// an extraction API would duplicate rows with no signal.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListNegotiatedRatesParams defines parameters for ListNegotiatedRates.
+type ListNegotiatedRatesParams struct {
+	// Model Only this model's rates (exact match).
+	Model *string `form:"model,omitempty" json:"model,omitempty"`
+}
 
 // ListGovernancePoliciesParams defines parameters for ListGovernancePolicies.
 type ListGovernancePoliciesParams struct {
@@ -805,6 +1238,12 @@ type UpdateThreatDetectionRuleParams struct {
 	IfMatch *IfMatchParam `json:"If-Match,omitempty"`
 }
 
+// CreateNegotiatedRateJSONRequestBody defines body for CreateNegotiatedRate for application/json ContentType.
+type CreateNegotiatedRateJSONRequestBody = NegotiatedRateWrite
+
+// UpdateNegotiatedRateJSONRequestBody defines body for UpdateNegotiatedRate for application/json ContentType.
+type UpdateNegotiatedRateJSONRequestBody = NegotiatedRateWrite
+
 // CreateGovernancePolicyJSONRequestBody defines body for CreateGovernancePolicy for application/json ContentType.
 type CreateGovernancePolicyJSONRequestBody = GovernancePolicyCreate
 
@@ -887,6 +1326,156 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// ListBudgetPolicies List budget policies and the people they fired on.
+	//
+	// Every enabled governance policy whose condition reads `context.usage`, a
+	// person's running model usage, ordered by title. Each carries the usage
+	// limit its condition compares, the calendar UTC period that limit counts
+	// (the month when it compares none), and the people it fired on since that
+	// period started: how often each was warned or blocked, and their usage
+	// against the limit.
+	//
+	// A person is the email the event reported. A firing with no email is left
+	// out: no usage is read for such an event, so no budget applies to it.
+	//
+	// Not paginated: the set holds one row per budget policy.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Corresponds with GET /cost/budget-policies (the `ListBudgetPolicies` operationId).
+	ListBudgetPolicies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetListPrice Look up a model's list price.
+	//
+	// The list price a call to `model` made at `at` is priced from when no
+	// negotiated rate applies. The model is matched the way calls are: as given,
+	// then without a `[1m]`-style suffix, after the last `/`, with version dots as
+	// dashes (`claude-sonnet-4.5` finds `claude-sonnet-4-5`), then under the
+	// vendor's LiteLLM prefixes. The first of those with a price in effect wins;
+	// `matched_model` names it.
+	//
+	// Answers 404 `list_price_not_found` when no list price matches, and 404
+	// `cost_tracking_disabled` when cost tracking is not enabled on this instance.
+	//
+	// Corresponds with GET /cost/list-prices (the `GetListPrice` operationId).
+	GetListPrice(ctx context.Context, params *GetListPriceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCostModels List the models in use and how each is priced.
+	//
+	// The distinct models in the org's usage over whole UTC days, one row per
+	// model and vendor, with their tokens, spend and API value, the same
+	// amounts as the usage roll-up. Ranked by `sort` in `sort_order`. Usage
+	// with no model, such as an account's own spend figure (Claude's extra
+	// usage), is left out.
+	//
+	// `basis` is how a metered call to the model is priced now, matched the
+	// way calls are (see the list-price lookup), under the vendor the usage
+	// reports:
+	//
+	// - `negotiated`: a negotiated rate is in effect; `negotiated_rate_id`
+	//   names it. A rate whose `effective_from` is still ahead, or that a
+	//   later rate for the model replaced, does not count.
+	// - `list`: no negotiated rate applies and a list price matches.
+	// - `unpriced`: neither matches, so metered calls to it cost nothing.
+	//
+	// A call whose agent reports its own cost is charged that cost unless a
+	// negotiated rate applies. `list_price` is the list price that matches,
+	// under a negotiated rate too, which takes the prices it leaves out from
+	// it; null when none does.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Corresponds with GET /cost/models (the `ListCostModels` operationId).
+	ListCostModels(ctx context.Context, params *ListCostModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNegotiatedRates List negotiated model rates.
+	//
+	// The prices this organization negotiated per model, each in effect from its
+	// `effective_from` until the model's next rate takes over. A call is priced at
+	// the rate for its model in effect when it was made; a price a rate leaves out
+	// falls back to the model's list price.
+	//
+	// Ordered by model and then `effective_from`. Not paginated: the set holds one
+	// row per model per price change.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Corresponds with GET /cost/rates (the `ListNegotiatedRates` operationId).
+	ListNegotiatedRates(ctx context.Context, params *ListNegotiatedRatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateNegotiatedRateWithBody Add a negotiated model rate.
+	//
+	// Adds a model's negotiated prices from `effective_from` on. A model may hold
+	// several rates, one per `effective_from`; a second rate at the same instant is
+	// refused with 409 `negotiated_rate_exists`.
+	//
+	// An `effective_from` in the past also applies to calls already recorded: the
+	// daily usage reconcile reprices recent calls at the rates now in effect.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+	CreateNegotiatedRateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateNegotiatedRate Add a negotiated model rate.
+	//
+	// Adds a model's negotiated prices from `effective_from` on. A model may hold
+	// several rates, one per `effective_from`; a second rate at the same instant is
+	// refused with 409 `negotiated_rate_exists`.
+	//
+	// An `effective_from` in the past also applies to calls already recorded: the
+	// daily usage reconcile reprices recent calls at the rates now in effect.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+	CreateNegotiatedRate(ctx context.Context, body CreateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteNegotiatedRate Delete a negotiated model rate.
+	//
+	// Deletes the rate. The daily usage reconcile reprices recent calls it priced
+	// at whatever applies instead. The delete and its audit entry share one
+	// transaction.
+	//
+	// Corresponds with DELETE /cost/rates/{rateId} (the `DeleteNegotiatedRate` operationId).
+	DeleteNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetNegotiatedRate Get one negotiated model rate.
+	//
+	// Corresponds with GET /cost/rates/{rateId} (the `GetNegotiatedRate` operationId).
+	GetNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateNegotiatedRateWithBody Replace a negotiated model rate.
+	//
+	// Replaces every field of the rate. Moving it onto another rate's model and
+	// `effective_from` is refused with 409 `negotiated_rate_exists`.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+	UpdateNegotiatedRateWithBody(ctx context.Context, rateId NegotiatedRateIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateNegotiatedRate Replace a negotiated model rate.
+	//
+	// Replaces every field of the rate. Moving it onto another rate's model and
+	// `effective_from` is refused with 409 `negotiated_rate_exists`.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+	UpdateNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, body UpdateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDeviceGroups List custom endpoint groups.
 	//
@@ -1171,6 +1760,256 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /threats/detection-rules/{ruleId} (the `UpdateThreatDetectionRule` operationId).
 	UpdateThreatDetectionRule(ctx context.Context, ruleId string, params *UpdateThreatDetectionRuleParams, body UpdateThreatDetectionRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListBudgetPolicies List budget policies and the people they fired on.
+//
+// Every enabled governance policy whose condition reads `context.usage`, a
+// person's running model usage, ordered by title. Each carries the usage
+// limit its condition compares, the calendar UTC period that limit counts
+// (the month when it compares none), and the people it fired on since that
+// period started: how often each was warned or blocked, and their usage
+// against the limit.
+//
+// A person is the email the event reported. A firing with no email is left
+// out: no usage is read for such an event, so no budget applies to it.
+//
+// Not paginated: the set holds one row per budget policy.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Corresponds with GET /cost/budget-policies (the `ListBudgetPolicies` operationId).
+func (c *Client) ListBudgetPolicies(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBudgetPoliciesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetListPrice Look up a model's list price.
+//
+// The list price a call to `model` made at `at` is priced from when no
+// negotiated rate applies. The model is matched the way calls are: as given,
+// then without a `[1m]`-style suffix, after the last `/`, with version dots as
+// dashes (`claude-sonnet-4.5` finds `claude-sonnet-4-5`), then under the
+// vendor's LiteLLM prefixes. The first of those with a price in effect wins;
+// `matched_model` names it.
+//
+// Answers 404 `list_price_not_found` when no list price matches, and 404
+// `cost_tracking_disabled` when cost tracking is not enabled on this instance.
+//
+// Corresponds with GET /cost/list-prices (the `GetListPrice` operationId).
+func (c *Client) GetListPrice(ctx context.Context, params *GetListPriceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetListPriceRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCostModels List the models in use and how each is priced.
+//
+// The distinct models in the org's usage over whole UTC days, one row per
+// model and vendor, with their tokens, spend and API value, the same
+// amounts as the usage roll-up. Ranked by `sort` in `sort_order`. Usage
+// with no model, such as an account's own spend figure (Claude's extra
+// usage), is left out.
+//
+// `basis` is how a metered call to the model is priced now, matched the
+// way calls are (see the list-price lookup), under the vendor the usage
+// reports:
+//
+//   - `negotiated`: a negotiated rate is in effect; `negotiated_rate_id`
+//     names it. A rate whose `effective_from` is still ahead, or that a
+//     later rate for the model replaced, does not count.
+//   - `list`: no negotiated rate applies and a list price matches.
+//   - `unpriced`: neither matches, so metered calls to it cost nothing.
+//
+// A call whose agent reports its own cost is charged that cost unless a
+// negotiated rate applies. `list_price` is the list price that matches,
+// under a negotiated rate too, which takes the prices it leaves out from
+// it; null when none does.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Corresponds with GET /cost/models (the `ListCostModels` operationId).
+func (c *Client) ListCostModels(ctx context.Context, params *ListCostModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCostModelsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListNegotiatedRates List negotiated model rates.
+//
+// The prices this organization negotiated per model, each in effect from its
+// `effective_from` until the model's next rate takes over. A call is priced at
+// the rate for its model in effect when it was made; a price a rate leaves out
+// falls back to the model's list price.
+//
+// Ordered by model and then `effective_from`. Not paginated: the set holds one
+// row per model per price change.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Corresponds with GET /cost/rates (the `ListNegotiatedRates` operationId).
+func (c *Client) ListNegotiatedRates(ctx context.Context, params *ListNegotiatedRatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNegotiatedRatesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateNegotiatedRateWithBody Add a negotiated model rate.
+//
+// Adds a model's negotiated prices from `effective_from` on. A model may hold
+// several rates, one per `effective_from`; a second rate at the same instant is
+// refused with 409 `negotiated_rate_exists`.
+//
+// An `effective_from` in the past also applies to calls already recorded: the
+// daily usage reconcile reprices recent calls at the rates now in effect.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+func (c *Client) CreateNegotiatedRateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateNegotiatedRateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateNegotiatedRate Add a negotiated model rate.
+//
+// Adds a model's negotiated prices from `effective_from` on. A model may hold
+// several rates, one per `effective_from`; a second rate at the same instant is
+// refused with 409 `negotiated_rate_exists`.
+//
+// An `effective_from` in the past also applies to calls already recorded: the
+// daily usage reconcile reprices recent calls at the rates now in effect.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+func (c *Client) CreateNegotiatedRate(ctx context.Context, body CreateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateNegotiatedRateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteNegotiatedRate Delete a negotiated model rate.
+//
+// Deletes the rate. The daily usage reconcile reprices recent calls it priced
+// at whatever applies instead. The delete and its audit entry share one
+// transaction.
+//
+// Corresponds with DELETE /cost/rates/{rateId} (the `DeleteNegotiatedRate` operationId).
+func (c *Client) DeleteNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteNegotiatedRateRequest(c.Server, rateId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetNegotiatedRate Get one negotiated model rate.
+//
+// Corresponds with GET /cost/rates/{rateId} (the `GetNegotiatedRate` operationId).
+func (c *Client) GetNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNegotiatedRateRequest(c.Server, rateId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateNegotiatedRateWithBody Replace a negotiated model rate.
+//
+// Replaces every field of the rate. Moving it onto another rate's model and
+// `effective_from` is refused with 409 `negotiated_rate_exists`.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+func (c *Client) UpdateNegotiatedRateWithBody(ctx context.Context, rateId NegotiatedRateIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateNegotiatedRateRequestWithBody(c.Server, rateId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateNegotiatedRate Replace a negotiated model rate.
+//
+// Replaces every field of the rate. Moving it onto another rate's model and
+// `effective_from` is refused with 409 `negotiated_rate_exists`.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+func (c *Client) UpdateNegotiatedRate(ctx context.Context, rateId NegotiatedRateIdParam, body UpdateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateNegotiatedRateRequest(c.Server, rateId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListDeviceGroups List custom endpoint groups.
@@ -1575,6 +2414,430 @@ func (c *Client) UpdateThreatDetectionRule(ctx context.Context, ruleId string, p
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListBudgetPoliciesRequest constructs an http.Request for the ListBudgetPolicies method
+func NewListBudgetPoliciesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/budget-policies")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetListPriceRequest constructs an http.Request for the GetListPrice method
+func NewGetListPriceRequest(server string, params *GetListPriceParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/list-prices")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "model", params.Model, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.At != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "at", *params.At, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCostModelsRequest constructs an http.Request for the ListCostModels method
+func NewListCostModelsRequest(server string, params *ListCostModelsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/models")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SortOrder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort_order", *params.SortOrder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListNegotiatedRatesRequest constructs an http.Request for the ListNegotiatedRates method
+func NewListNegotiatedRatesRequest(server string, params *ListNegotiatedRatesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/rates")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Model != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "model", *params.Model, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateNegotiatedRateRequest calls the generic CreateNegotiatedRate builder with application/json body
+func NewCreateNegotiatedRateRequest(server string, body CreateNegotiatedRateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateNegotiatedRateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateNegotiatedRateRequestWithBody constructs an http.Request for the CreateNegotiatedRate method, with any body, and a specified content type
+func NewCreateNegotiatedRateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/rates")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteNegotiatedRateRequest constructs an http.Request for the DeleteNegotiatedRate method
+func NewDeleteNegotiatedRateRequest(server string, rateId NegotiatedRateIdParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "rateId", rateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/rates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetNegotiatedRateRequest constructs an http.Request for the GetNegotiatedRate method
+func NewGetNegotiatedRateRequest(server string, rateId NegotiatedRateIdParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "rateId", rateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/rates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateNegotiatedRateRequest calls the generic UpdateNegotiatedRate builder with application/json body
+func NewUpdateNegotiatedRateRequest(server string, rateId NegotiatedRateIdParam, body UpdateNegotiatedRateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateNegotiatedRateRequestWithBody(server, rateId, "application/json", bodyReader)
+}
+
+// NewUpdateNegotiatedRateRequestWithBody constructs an http.Request for the UpdateNegotiatedRate method, with any body, and a specified content type
+func NewUpdateNegotiatedRateRequestWithBody(server string, rateId NegotiatedRateIdParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "rateId", rateId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/cost/rates/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewListDeviceGroupsRequest constructs an http.Request for the ListDeviceGroups method
@@ -2277,6 +3540,168 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListBudgetPoliciesWithResponse List budget policies and the people they fired on.
+	//
+	// Every enabled governance policy whose condition reads `context.usage`, a
+	// person's running model usage, ordered by title. Each carries the usage
+	// limit its condition compares, the calendar UTC period that limit counts
+	// (the month when it compares none), and the people it fired on since that
+	// period started: how often each was warned or blocked, and their usage
+	// against the limit.
+	//
+	// A person is the email the event reported. A firing with no email is left
+	// out: no usage is read for such an event, so no budget applies to it.
+	//
+	// Not paginated: the set holds one row per budget policy.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /cost/budget-policies (the `ListBudgetPolicies` operationId).
+	ListBudgetPoliciesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBudgetPoliciesResponse, error)
+
+	// GetListPriceWithResponse Look up a model's list price.
+	//
+	// The list price a call to `model` made at `at` is priced from when no
+	// negotiated rate applies. The model is matched the way calls are: as given,
+	// then without a `[1m]`-style suffix, after the last `/`, with version dots as
+	// dashes (`claude-sonnet-4.5` finds `claude-sonnet-4-5`), then under the
+	// vendor's LiteLLM prefixes. The first of those with a price in effect wins;
+	// `matched_model` names it.
+	//
+	// Answers 404 `list_price_not_found` when no list price matches, and 404
+	// `cost_tracking_disabled` when cost tracking is not enabled on this instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /cost/list-prices (the `GetListPrice` operationId).
+	GetListPriceWithResponse(ctx context.Context, params *GetListPriceParams, reqEditors ...RequestEditorFn) (*GetListPriceResponse, error)
+
+	// ListCostModelsWithResponse List the models in use and how each is priced.
+	//
+	// The distinct models in the org's usage over whole UTC days, one row per
+	// model and vendor, with their tokens, spend and API value, the same
+	// amounts as the usage roll-up. Ranked by `sort` in `sort_order`. Usage
+	// with no model, such as an account's own spend figure (Claude's extra
+	// usage), is left out.
+	//
+	// `basis` is how a metered call to the model is priced now, matched the
+	// way calls are (see the list-price lookup), under the vendor the usage
+	// reports:
+	//
+	// - `negotiated`: a negotiated rate is in effect; `negotiated_rate_id`
+	//   names it. A rate whose `effective_from` is still ahead, or that a
+	//   later rate for the model replaced, does not count.
+	// - `list`: no negotiated rate applies and a list price matches.
+	// - `unpriced`: neither matches, so metered calls to it cost nothing.
+	//
+	// A call whose agent reports its own cost is charged that cost unless a
+	// negotiated rate applies. `list_price` is the list price that matches,
+	// under a negotiated rate too, which takes the prices it leaves out from
+	// it; null when none does.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /cost/models (the `ListCostModels` operationId).
+	ListCostModelsWithResponse(ctx context.Context, params *ListCostModelsParams, reqEditors ...RequestEditorFn) (*ListCostModelsResponse, error)
+
+	// ListNegotiatedRatesWithResponse List negotiated model rates.
+	//
+	// The prices this organization negotiated per model, each in effect from its
+	// `effective_from` until the model's next rate takes over. A call is priced at
+	// the rate for its model in effect when it was made; a price a rate leaves out
+	// falls back to the model's list price.
+	//
+	// Ordered by model and then `effective_from`. Not paginated: the set holds one
+	// row per model per price change.
+	//
+	// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+	// this instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /cost/rates (the `ListNegotiatedRates` operationId).
+	ListNegotiatedRatesWithResponse(ctx context.Context, params *ListNegotiatedRatesParams, reqEditors ...RequestEditorFn) (*ListNegotiatedRatesResponse, error)
+
+	// CreateNegotiatedRateWithBodyWithResponse Add a negotiated model rate.
+	//
+	// Adds a model's negotiated prices from `effective_from` on. A model may hold
+	// several rates, one per `effective_from`; a second rate at the same instant is
+	// refused with 409 `negotiated_rate_exists`.
+	//
+	// An `effective_from` in the past also applies to calls already recorded: the
+	// daily usage reconcile reprices recent calls at the rates now in effect.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+	CreateNegotiatedRateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNegotiatedRateResponse, error)
+
+	// CreateNegotiatedRateWithResponse Add a negotiated model rate.
+	//
+	// Adds a model's negotiated prices from `effective_from` on. A model may hold
+	// several rates, one per `effective_from`; a second rate at the same instant is
+	// refused with 409 `negotiated_rate_exists`.
+	//
+	// An `effective_from` in the past also applies to calls already recorded: the
+	// daily usage reconcile reprices recent calls at the rates now in effect.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+	CreateNegotiatedRateWithResponse(ctx context.Context, body CreateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNegotiatedRateResponse, error)
+
+	// DeleteNegotiatedRateWithResponse Delete a negotiated model rate.
+	//
+	// Deletes the rate. The daily usage reconcile reprices recent calls it priced
+	// at whatever applies instead. The delete and its audit entry share one
+	// transaction.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /cost/rates/{rateId} (the `DeleteNegotiatedRate` operationId).
+	DeleteNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*DeleteNegotiatedRateResponse, error)
+
+	// GetNegotiatedRateWithResponse Get one negotiated model rate.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /cost/rates/{rateId} (the `GetNegotiatedRate` operationId).
+	GetNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*GetNegotiatedRateResponse, error)
+
+	// UpdateNegotiatedRateWithBodyWithResponse Replace a negotiated model rate.
+	//
+	// Replaces every field of the rate. Moving it onto another rate's model and
+	// `effective_from` is refused with 409 `negotiated_rate_exists`.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+	UpdateNegotiatedRateWithBodyWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateNegotiatedRateResponse, error)
+
+	// UpdateNegotiatedRateWithResponse Replace a negotiated model rate.
+	//
+	// Replaces every field of the rate. Moving it onto another rate's model and
+	// `effective_from` is refused with 409 `negotiated_rate_exists`.
+	//
+	// The write and its audit entry share one transaction.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+	UpdateNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, body UpdateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateNegotiatedRateResponse, error)
+
 	// ListDeviceGroupsWithResponse List custom endpoint groups.
 	//
 	// Lists every custom (admin-defined) endpoint group with its current member
@@ -2572,6 +3997,656 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /threats/detection-rules/{ruleId} (the `UpdateThreatDetectionRule` operationId).
 	UpdateThreatDetectionRuleWithResponse(ctx context.Context, ruleId string, params *UpdateThreatDetectionRuleParams, body UpdateThreatDetectionRuleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateThreatDetectionRuleResponse, error)
+}
+
+// ListBudgetPoliciesResponse429Headers the declared response headers of an HTTP 429 response for ListBudgetPolicies
+type ListBudgetPoliciesResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ListBudgetPoliciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BudgetPolicyList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListBudgetPoliciesResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBudgetPoliciesResponse) GetJSON200() *BudgetPolicyList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBudgetPoliciesResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBudgetPoliciesResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListBudgetPoliciesResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListBudgetPoliciesResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBudgetPoliciesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBudgetPoliciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBudgetPoliciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBudgetPoliciesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetListPriceResponse429Headers the declared response headers of an HTTP 429 response for GetListPrice
+type GetListPriceResponse429Headers struct {
+	RetryAfter *int
+}
+
+type GetListPriceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ListPrice
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetListPriceResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetListPriceResponse) GetJSON200() *ListPrice {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetListPriceResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetListPriceResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetListPriceResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetListPriceResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetListPriceResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetListPriceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetListPriceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetListPriceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetListPriceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListCostModelsResponse429Headers the declared response headers of an HTTP 429 response for ListCostModels
+type ListCostModelsResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ListCostModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CostModelsReport
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListCostModelsResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCostModelsResponse) GetJSON200() *CostModelsReport {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCostModelsResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCostModelsResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCostModelsResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListCostModelsResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListCostModelsResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCostModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCostModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCostModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCostModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListNegotiatedRatesResponse429Headers the declared response headers of an HTTP 429 response for ListNegotiatedRates
+type ListNegotiatedRatesResponse429Headers struct {
+	RetryAfter *int
+}
+
+type ListNegotiatedRatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NegotiatedRateList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListNegotiatedRatesResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListNegotiatedRatesResponse) GetJSON200() *NegotiatedRateList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListNegotiatedRatesResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListNegotiatedRatesResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListNegotiatedRatesResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListNegotiatedRatesResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r ListNegotiatedRatesResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListNegotiatedRatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNegotiatedRatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNegotiatedRatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListNegotiatedRatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateNegotiatedRateResponse429Headers the declared response headers of an HTTP 429 response for CreateNegotiatedRate
+type CreateNegotiatedRateResponse429Headers struct {
+	RetryAfter *int
+}
+
+type CreateNegotiatedRateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *NegotiatedRate
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateNegotiatedRateResponse429Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateNegotiatedRateResponse) GetJSON201() *NegotiatedRate {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateNegotiatedRateResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateNegotiatedRateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateNegotiatedRateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateNegotiatedRateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateNegotiatedRateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteNegotiatedRateResponse429Headers the declared response headers of an HTTP 429 response for DeleteNegotiatedRate
+type DeleteNegotiatedRateResponse429Headers struct {
+	RetryAfter *int
+}
+
+type DeleteNegotiatedRateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteNegotiatedRateResponse429Headers
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteNegotiatedRateResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteNegotiatedRateResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteNegotiatedRateResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteNegotiatedRateResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteNegotiatedRateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteNegotiatedRateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteNegotiatedRateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteNegotiatedRateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetNegotiatedRateResponse429Headers the declared response headers of an HTTP 429 response for GetNegotiatedRate
+type GetNegotiatedRateResponse429Headers struct {
+	RetryAfter *int
+}
+
+type GetNegotiatedRateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NegotiatedRate
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetNegotiatedRateResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetNegotiatedRateResponse) GetJSON200() *NegotiatedRate {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetNegotiatedRateResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetNegotiatedRateResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetNegotiatedRateResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetNegotiatedRateResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNegotiatedRateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNegotiatedRateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNegotiatedRateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNegotiatedRateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateNegotiatedRateResponse429Headers the declared response headers of an HTTP 429 response for UpdateNegotiatedRate
+type UpdateNegotiatedRateResponse429Headers struct {
+	RetryAfter *int
+}
+
+type UpdateNegotiatedRateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NegotiatedRate
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthorized
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *InternalError
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateNegotiatedRateResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateNegotiatedRateResponse) GetJSON200() *NegotiatedRate {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON401() *Unauthorized {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r UpdateNegotiatedRateResponse) GetApplicationproblemJSON500() *InternalError {
+	return r.ApplicationproblemJSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateNegotiatedRateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateNegotiatedRateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateNegotiatedRateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateNegotiatedRateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListDeviceGroupsResponse struct {
@@ -3307,6 +5382,228 @@ func (r UpdateThreatDetectionRuleResponse) ContentType() string {
 	return ""
 }
 
+// ListBudgetPoliciesWithResponse List budget policies and the people they fired on.
+//
+// Every enabled governance policy whose condition reads `context.usage`, a
+// person's running model usage, ordered by title. Each carries the usage
+// limit its condition compares, the calendar UTC period that limit counts
+// (the month when it compares none), and the people it fired on since that
+// period started: how often each was warned or blocked, and their usage
+// against the limit.
+//
+// A person is the email the event reported. A firing with no email is left
+// out: no usage is read for such an event, so no budget applies to it.
+//
+// Not paginated: the set holds one row per budget policy.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /cost/budget-policies (the `ListBudgetPolicies` operationId).
+func (c *ClientWithResponses) ListBudgetPoliciesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListBudgetPoliciesResponse, error) {
+	rsp, err := c.ListBudgetPolicies(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBudgetPoliciesResponse(rsp)
+}
+
+// GetListPriceWithResponse Look up a model's list price.
+//
+// The list price a call to `model` made at `at` is priced from when no
+// negotiated rate applies. The model is matched the way calls are: as given,
+// then without a `[1m]`-style suffix, after the last `/`, with version dots as
+// dashes (`claude-sonnet-4.5` finds `claude-sonnet-4-5`), then under the
+// vendor's LiteLLM prefixes. The first of those with a price in effect wins;
+// `matched_model` names it.
+//
+// Answers 404 `list_price_not_found` when no list price matches, and 404
+// `cost_tracking_disabled` when cost tracking is not enabled on this instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /cost/list-prices (the `GetListPrice` operationId).
+func (c *ClientWithResponses) GetListPriceWithResponse(ctx context.Context, params *GetListPriceParams, reqEditors ...RequestEditorFn) (*GetListPriceResponse, error) {
+	rsp, err := c.GetListPrice(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetListPriceResponse(rsp)
+}
+
+// ListCostModelsWithResponse List the models in use and how each is priced.
+//
+// The distinct models in the org's usage over whole UTC days, one row per
+// model and vendor, with their tokens, spend and API value, the same
+// amounts as the usage roll-up. Ranked by `sort` in `sort_order`. Usage
+// with no model, such as an account's own spend figure (Claude's extra
+// usage), is left out.
+//
+// `basis` is how a metered call to the model is priced now, matched the
+// way calls are (see the list-price lookup), under the vendor the usage
+// reports:
+//
+//   - `negotiated`: a negotiated rate is in effect; `negotiated_rate_id`
+//     names it. A rate whose `effective_from` is still ahead, or that a
+//     later rate for the model replaced, does not count.
+//   - `list`: no negotiated rate applies and a list price matches.
+//   - `unpriced`: neither matches, so metered calls to it cost nothing.
+//
+// A call whose agent reports its own cost is charged that cost unless a
+// negotiated rate applies. `list_price` is the list price that matches,
+// under a negotiated rate too, which takes the prices it leaves out from
+// it; null when none does.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /cost/models (the `ListCostModels` operationId).
+func (c *ClientWithResponses) ListCostModelsWithResponse(ctx context.Context, params *ListCostModelsParams, reqEditors ...RequestEditorFn) (*ListCostModelsResponse, error) {
+	rsp, err := c.ListCostModels(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCostModelsResponse(rsp)
+}
+
+// ListNegotiatedRatesWithResponse List negotiated model rates.
+//
+// The prices this organization negotiated per model, each in effect from its
+// `effective_from` until the model's next rate takes over. A call is priced at
+// the rate for its model in effect when it was made; a price a rate leaves out
+// falls back to the model's list price.
+//
+// Ordered by model and then `effective_from`. Not paginated: the set holds one
+// row per model per price change.
+//
+// Answers 404 `cost_tracking_disabled` when cost tracking is not enabled on
+// this instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /cost/rates (the `ListNegotiatedRates` operationId).
+func (c *ClientWithResponses) ListNegotiatedRatesWithResponse(ctx context.Context, params *ListNegotiatedRatesParams, reqEditors ...RequestEditorFn) (*ListNegotiatedRatesResponse, error) {
+	rsp, err := c.ListNegotiatedRates(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNegotiatedRatesResponse(rsp)
+}
+
+// CreateNegotiatedRateWithBodyWithResponse Add a negotiated model rate.
+//
+// Adds a model's negotiated prices from `effective_from` on. A model may hold
+// several rates, one per `effective_from`; a second rate at the same instant is
+// refused with 409 `negotiated_rate_exists`.
+//
+// An `effective_from` in the past also applies to calls already recorded: the
+// daily usage reconcile reprices recent calls at the rates now in effect.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+func (c *ClientWithResponses) CreateNegotiatedRateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateNegotiatedRateResponse, error) {
+	rsp, err := c.CreateNegotiatedRateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateNegotiatedRateResponse(rsp)
+}
+
+// CreateNegotiatedRateWithResponse Add a negotiated model rate.
+//
+// Adds a model's negotiated prices from `effective_from` on. A model may hold
+// several rates, one per `effective_from`; a second rate at the same instant is
+// refused with 409 `negotiated_rate_exists`.
+//
+// An `effective_from` in the past also applies to calls already recorded: the
+// daily usage reconcile reprices recent calls at the rates now in effect.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /cost/rates (the `CreateNegotiatedRate` operationId).
+func (c *ClientWithResponses) CreateNegotiatedRateWithResponse(ctx context.Context, body CreateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateNegotiatedRateResponse, error) {
+	rsp, err := c.CreateNegotiatedRate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateNegotiatedRateResponse(rsp)
+}
+
+// DeleteNegotiatedRateWithResponse Delete a negotiated model rate.
+//
+// Deletes the rate. The daily usage reconcile reprices recent calls it priced
+// at whatever applies instead. The delete and its audit entry share one
+// transaction.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /cost/rates/{rateId} (the `DeleteNegotiatedRate` operationId).
+func (c *ClientWithResponses) DeleteNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*DeleteNegotiatedRateResponse, error) {
+	rsp, err := c.DeleteNegotiatedRate(ctx, rateId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteNegotiatedRateResponse(rsp)
+}
+
+// GetNegotiatedRateWithResponse Get one negotiated model rate.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /cost/rates/{rateId} (the `GetNegotiatedRate` operationId).
+func (c *ClientWithResponses) GetNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, reqEditors ...RequestEditorFn) (*GetNegotiatedRateResponse, error) {
+	rsp, err := c.GetNegotiatedRate(ctx, rateId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNegotiatedRateResponse(rsp)
+}
+
+// UpdateNegotiatedRateWithBodyWithResponse Replace a negotiated model rate.
+//
+// Replaces every field of the rate. Moving it onto another rate's model and
+// `effective_from` is refused with 409 `negotiated_rate_exists`.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+func (c *ClientWithResponses) UpdateNegotiatedRateWithBodyWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateNegotiatedRateResponse, error) {
+	rsp, err := c.UpdateNegotiatedRateWithBody(ctx, rateId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateNegotiatedRateResponse(rsp)
+}
+
+// UpdateNegotiatedRateWithResponse Replace a negotiated model rate.
+//
+// Replaces every field of the rate. Moving it onto another rate's model and
+// `effective_from` is refused with 409 `negotiated_rate_exists`.
+//
+// The write and its audit entry share one transaction.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /cost/rates/{rateId} (the `UpdateNegotiatedRate` operationId).
+func (c *ClientWithResponses) UpdateNegotiatedRateWithResponse(ctx context.Context, rateId NegotiatedRateIdParam, body UpdateNegotiatedRateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateNegotiatedRateResponse, error) {
+	rsp, err := c.UpdateNegotiatedRate(ctx, rateId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateNegotiatedRateResponse(rsp)
+}
+
 // ListDeviceGroupsWithResponse List custom endpoint groups.
 //
 // Lists every custom (admin-defined) endpoint group with its current member
@@ -3673,6 +5970,587 @@ func (c *ClientWithResponses) UpdateThreatDetectionRuleWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseUpdateThreatDetectionRuleResponse(rsp)
+}
+
+// ParseListBudgetPoliciesResponse parses an HTTP response from a ListBudgetPoliciesWithResponse call
+func ParseListBudgetPoliciesResponse(rsp *http.Response) (*ListBudgetPoliciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBudgetPoliciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BudgetPolicyList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListBudgetPoliciesResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetListPriceResponse parses an HTTP response from a GetListPriceWithResponse call
+func ParseGetListPriceResponse(rsp *http.Response) (*GetListPriceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetListPriceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListPrice
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetListPriceResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListCostModelsResponse parses an HTTP response from a ListCostModelsWithResponse call
+func ParseListCostModelsResponse(rsp *http.Response) (*ListCostModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCostModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CostModelsReport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListCostModelsResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListNegotiatedRatesResponse parses an HTTP response from a ListNegotiatedRatesWithResponse call
+func ParseListNegotiatedRatesResponse(rsp *http.Response) (*ListNegotiatedRatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNegotiatedRatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NegotiatedRateList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListNegotiatedRatesResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateNegotiatedRateResponse parses an HTTP response from a CreateNegotiatedRateWithResponse call
+func ParseCreateNegotiatedRateResponse(rsp *http.Response) (*CreateNegotiatedRateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateNegotiatedRateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest NegotiatedRate
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateNegotiatedRateResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteNegotiatedRateResponse parses an HTTP response from a DeleteNegotiatedRateWithResponse call
+func ParseDeleteNegotiatedRateResponse(rsp *http.Response) (*DeleteNegotiatedRateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteNegotiatedRateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DeleteNegotiatedRateResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetNegotiatedRateResponse parses an HTTP response from a GetNegotiatedRateWithResponse call
+func ParseGetNegotiatedRateResponse(rsp *http.Response) (*GetNegotiatedRateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNegotiatedRateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NegotiatedRate
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetNegotiatedRateResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateNegotiatedRateResponse parses an HTTP response from a UpdateNegotiatedRateWithResponse call
+func ParseUpdateNegotiatedRateResponse(rsp *http.Response) (*UpdateNegotiatedRateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateNegotiatedRateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NegotiatedRate
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateNegotiatedRateResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseListDeviceGroupsResponse parses an HTTP response from a ListDeviceGroupsWithResponse call

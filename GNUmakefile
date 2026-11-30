@@ -30,10 +30,12 @@ testacc:
 sweep:
 	go test ./internal/provider -v -sweep=default -timeout 10m
 
-# Refreshes the vendored management API spec from the published copy in the docs repo.
+# Refreshes the vendored management API spec from the docs repo, trimmed to the operations in oapi-codegen.yaml.
 spec:
 	git -C $(DOCS_DIR) fetch -q origin
-	git -C $(DOCS_DIR) show $(SPEC_REF):openapi/management.yaml > api/management-v1.yaml
+	git -C $(DOCS_DIR) show $(SPEC_REF):openapi/management.yaml \
+		| go -C tools run ./trimspec ../internal/client/oapi-codegen.yaml > api/management-v1.yaml.tmp
+	mv api/management-v1.yaml.tmp api/management-v1.yaml
 
 generate: install
 	go generate ./...
