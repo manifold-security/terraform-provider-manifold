@@ -26,7 +26,7 @@ testacc:
 	TF_ACC=1 TF_ACC_TERRAFORM_PATH=$$(command -v $(TF_BIN)) TF_ACC_PROVIDER_NAMESPACE=manifold-security \
 		go test -v -cover -timeout 25m ./...
 
-# Deletes tf-acc-* policies leaked by interrupted acceptance runs.
+# Deletes tf-acc-* policies and negotiated rates leaked by interrupted acceptance runs.
 sweep:
 	go test ./internal/provider -v -sweep=default -timeout 10m
 
