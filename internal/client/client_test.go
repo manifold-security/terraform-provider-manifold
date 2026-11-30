@@ -197,3 +197,16 @@ func TestRetriesOnlyReplayableMethods(t *testing.T) {
 		t.Errorf("GET sent %d times, want 4", n)
 	}
 }
+
+func TestCostTrackingDisabledIsNotNotFound(t *testing.T) {
+	err := NewAPIError(http.StatusNotFound, []byte(`{"type":"about:blank","title":"Not Found","status":404,"code":"cost_tracking_disabled"}`))
+	if IsNotFound(err) {
+		t.Error("IsNotFound = true, want false so a refresh doesn't drop resources from state")
+	}
+	if !HasCode(err, CodeCostTrackingDisabled) {
+		t.Error("HasCode(cost_tracking_disabled) = false")
+	}
+	if HasCode(NewAPIError(http.StatusNotFound, nil), CodeCostTrackingDisabled) {
+		t.Error("HasCode = true for a body without a problem")
+	}
+}

@@ -47,6 +47,17 @@ func init() {
 			return nil
 		},
 	})
+	resource.AddTestSweepers("manifold_negotiated_rate", &resource.Sweeper{
+		Name: "manifold_negotiated_rate",
+		F: func(_ string) error {
+			ctx := context.Background()
+			c, err := accClient(ctx)
+			if err != nil {
+				return err
+			}
+			return deleteRates(ctx, c, func(model string) bool { return strings.HasPrefix(model, accPrefix) })
+		},
+	})
 }
 
 // accClient talks to the acceptance-test tenant directly, for out-of-band changes and destroy checks.

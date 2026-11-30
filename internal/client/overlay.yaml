@@ -1,0 +1,13 @@
+overlay: 1.0.0
+info:
+  title: Drop the server's Go type mappings
+  version: 1.0.0
+actions:
+  - target: $.components.schemas.ModelRates["x-go-type"]
+    remove: true
+  - target: $.components.schemas.ModelRates["x-go-type-import"]
+    remove: true
+  - target: $.components.schemas.ModelRateTier["x-go-type"]
+    remove: true
+  - target: $.components.schemas.ModelRateTier["x-go-type-import"]
+    remove: true

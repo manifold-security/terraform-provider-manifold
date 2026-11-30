@@ -3,6 +3,8 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -35,20 +38,29 @@ type fakeAPI struct {
 	versions map[string]int
 	noETag   bool
 	// failNext holds statuses served, in order, before "METHOD /path" reaches its handler.
-	failNext  map[string][]int
-	groups    []client.CustomDeviceGroup
-	requests  []string
-	patches   []fakePatch
-	lastQuery url.Values
+	failNext map[string][]int
+	groups   []client.CustomDeviceGroup
+	// Cost tracking; noCost answers every /cost route with 404 cost_tracking_disabled.
+	noCost     bool
+	rates      map[string]*client.NegotiatedRate
+	rateWrites []map[string]any
+	budgets    []client.BudgetPolicy
+	listPrices map[string]client.ListPrice
+	costModels []client.CostModelUsage
+	requests   []string
+	patches    []fakePatch
+	lastQuery  url.Values
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
 	t.Helper()
 	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	f := &fakeAPI{
-		rules:    map[string]*client.ThreatDetectionRule{},
-		versions: map[string]int{},
-		failNext: map[string][]int{},
+		rules:      map[string]*client.ThreatDetectionRule{},
+		versions:   map[string]int{},
+		failNext:   map[string][]int{},
+		rates:      map[string]*client.NegotiatedRate{},
+		listPrices: map[string]client.ListPrice{},
 	}
 	for i, sev := range []string{"high", "medium", "low"} {
 		id := fmt.Sprintf("EXAMPLE-%03d", i+1)
@@ -133,6 +145,82 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		_ = json.NewEncoder(w).Encode(client.CustomDeviceGroupList{Groups: f.groups})
 	})
 
+	cost := func(pattern string, h http.HandlerFunc) {
+		api(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if f.noCost {
+				problemCode(w, http.StatusNotFound, client.CodeCostTrackingDisabled)
+				return
+			}
+			h(w, r)
+		})
+	}
+	cost("POST /api/management/v1/cost/rates", func(w http.ResponseWriter, r *http.Request) {
+		rate, ok := f.decodeRate(w, r, "")
+		if !ok {
+			return
+		}
+		rate.Id = uuid.New()
+		rate.CreatedAt = created
+		rate.UpdatedAt = created
+		f.rates[rate.Id.String()] = &rate
+		writeJSON(w, http.StatusCreated, rate)
+	})
+	cost("GET /api/management/v1/cost/rates/{id}", func(w http.ResponseWriter, r *http.Request) {
+		rate, ok := f.rates[r.PathValue("id")]
+		if !ok {
+			problemCode(w, http.StatusNotFound, "negotiated_rate_not_found")
+			return
+		}
+		writeJSON(w, http.StatusOK, rate)
+	})
+	cost("PUT /api/management/v1/cost/rates/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		prev, ok := f.rates[id]
+		if !ok {
+			problemCode(w, http.StatusNotFound, "negotiated_rate_not_found")
+			return
+		}
+		rate, ok := f.decodeRate(w, r, id)
+		if !ok {
+			return
+		}
+		rate.Id, rate.CreatedAt, rate.UpdatedAt = prev.Id, prev.CreatedAt, prev.UpdatedAt.Add(time.Hour)
+		f.rates[id] = &rate
+		writeJSON(w, http.StatusOK, rate)
+	})
+	cost("DELETE /api/management/v1/cost/rates/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := f.rates[r.PathValue("id")]; !ok {
+			problemCode(w, http.StatusNotFound, "negotiated_rate_not_found")
+			return
+		}
+		delete(f.rates, r.PathValue("id"))
+		w.WriteHeader(http.StatusNoContent)
+	})
+	cost("GET /api/management/v1/cost/list-prices", func(w http.ResponseWriter, r *http.Request) {
+		f.lastQuery = r.URL.Query()
+		p, ok := f.listPrices[r.URL.Query().Get("model")]
+		if !ok {
+			problemCode(w, http.StatusNotFound, client.CodeListPriceNotFound)
+			return
+		}
+		writeJSON(w, http.StatusOK, p)
+	})
+	cost("GET /api/management/v1/cost/models", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		f.lastQuery = q
+		start, _ := strconv.Atoi(q.Get("cursor"))
+		end := min(start+fakePageSize, len(f.costModels))
+		page := client.CostModelsReport{Data: f.costModels[start:end]}
+		if end < len(f.costModels) {
+			next := strconv.Itoa(end)
+			page.HasNext, page.NextCursor = true, &next
+		}
+		writeJSON(w, http.StatusOK, page)
+	})
+	cost("GET /api/management/v1/cost/budget-policies", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, client.BudgetPolicyList{Data: f.budgets})
+	})
+
 	f.Server = httptest.NewServer(mux)
 	t.Cleanup(f.Close)
 	return f
@@ -177,6 +265,41 @@ func (f *fakeAPI) listRules(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(page)
+}
+
+// decodeRate records a rate write and refuses a second rate for the same model and instant, as the API does.
+func (f *fakeAPI) decodeRate(w http.ResponseWriter, r *http.Request, self string) (client.NegotiatedRate, bool) {
+	raw, _ := io.ReadAll(r.Body)
+	var body map[string]any
+	var in client.NegotiatedRateWrite
+	if json.Unmarshal(raw, &body) != nil || json.Unmarshal(raw, &in) != nil {
+		problem(w, http.StatusBadRequest)
+		return client.NegotiatedRate{}, false
+	}
+	f.rateWrites = append(f.rateWrites, body)
+	for id, other := range f.rates {
+		if id != self && other.Model == in.Model && other.EffectiveFrom.Equal(in.EffectiveFrom) {
+			problemCode(w, http.StatusConflict, client.CodeNegotiatedRateExists)
+			return client.NegotiatedRate{}, false
+		}
+	}
+	rate := client.NegotiatedRate{Model: in.Model, EffectiveFrom: in.EffectiveFrom.UTC(), Rates: in.Rates}
+	if in.Note != nil {
+		rate.Note = *in.Note
+	}
+	return rate, true
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func problemCode(w http.ResponseWriter, status int, code string) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(status)
+	_, _ = fmt.Fprintf(w, `{"type":"about:blank","title":%q,"status":%d,"code":%q}`, http.StatusText(status), status, code)
 }
 
 func problem(w http.ResponseWriter, status int) {
@@ -251,6 +374,8 @@ func (h *harness) value(s *tfprotov6.Schema, vals map[string]any) tftypes.Value 
 			out[name] = tftypes.NewValue(at, nil)
 		case tftypes.Value:
 			out[name] = v
+		case map[string]any, []map[string]any:
+			out[name] = nestedValue(at, v)
 		case []string:
 			elems := make([]tftypes.Value, len(v))
 			for i, e := range v {
@@ -262,6 +387,36 @@ func (h *harness) value(s *tfprotov6.Schema, vals map[string]any) tftypes.Value 
 		}
 	}
 	return tftypes.NewValue(typ, out)
+}
+
+// nestedValue builds an object, or a list of objects, of typ from Go maps; unset attributes are null.
+func nestedValue(typ tftypes.Type, v any) tftypes.Value {
+	switch x := v.(type) {
+	case nil:
+		return tftypes.NewValue(typ, nil)
+	case map[string]any:
+		obj, ok := typ.(tftypes.Object)
+		if !ok {
+			panic(fmt.Sprintf("%s is not an object type", typ))
+		}
+		out := map[string]tftypes.Value{}
+		for name, at := range obj.AttributeTypes {
+			out[name] = nestedValue(at, x[name])
+		}
+		return tftypes.NewValue(obj, out)
+	case []map[string]any:
+		list, ok := typ.(tftypes.List)
+		if !ok {
+			panic(fmt.Sprintf("%s is not a list type", typ))
+		}
+		elem := list.ElementType
+		elems := make([]tftypes.Value, len(x))
+		for i, e := range x {
+			elems[i] = nestedValue(elem, e)
+		}
+		return tftypes.NewValue(typ, elems)
+	}
+	return tftypes.NewValue(typ, v)
 }
 
 func (h *harness) dynamic(v tftypes.Value) *tfprotov6.DynamicValue {
@@ -463,6 +618,11 @@ func attrOf(t *testing.T, v tftypes.Value, steps ...any) any {
 		var l []tftypes.Value
 		_ = v.As(&l)
 		return len(l)
+	case v.Type().Is(tftypes.Number):
+		var n big.Float
+		_ = v.As(&n)
+		f, _ := n.Float64()
+		return f
 	}
 	return v
 }

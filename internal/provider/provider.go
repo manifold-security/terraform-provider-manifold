@@ -139,6 +139,7 @@ func (p *manifoldProvider) Resources(_ context.Context) []func() resource.Resour
 	return []func() resource.Resource{
 		NewGovernancePolicyResource,
 		NewThreatDetectionRuleResource,
+		NewNegotiatedRateResource,
 	}
 }
 
@@ -149,5 +150,8 @@ func (p *manifoldProvider) DataSources(_ context.Context) []func() datasource.Da
 		NewThreatDetectionRuleDataSource,
 		NewThreatDetectionRulesDataSource,
 		NewDeviceGroupsDataSource,
+		NewBudgetPoliciesDataSource,
+		NewListPriceDataSource,
+		NewCostModelsDataSource,
 	}
 }
