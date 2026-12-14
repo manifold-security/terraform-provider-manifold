@@ -15,3 +15,14 @@ output-options:
     - getThreatDetectionRule
     - updateThreatDetectionRule
     - listDeviceGroups
+    - listNegotiatedRates
+    - createNegotiatedRate
+    - getNegotiatedRate
+    - updateNegotiatedRate
+    - deleteNegotiatedRate
+    - getListPrice
+    - listCostModels
+    - listBudgetPolicies
+  overlay:
+    path: overlay.yaml
+    strict: true

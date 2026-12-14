@@ -119,7 +119,7 @@ func refuseRedirect(req *http.Request, _ []*http.Request) error {
 	return fmt.Errorf("%w to %s", errRedirect, req.URL.Redacted())
 }
 
-// A 429 is retried for any method since nothing was processed; other failures only for GET and DELETE, as a replayed POST duplicates and a replayed If-Match PATCH returns 412.
+// A 429 is retried for any method since nothing was processed; other failures only for GET, PUT and DELETE, as a replayed POST duplicates and a replayed If-Match PATCH returns 412.
 func retryPolicy(ctx context.Context, resp *http.Response, err error) (bool, error) {
 	if errors.Is(err, errRedirect) {
 		return false, err
@@ -142,7 +142,7 @@ func replayable(resp *http.Response, err error) bool {
 	case errors.As(err, &urlErr):
 		method = strings.ToUpper(urlErr.Op)
 	}
-	return method == http.MethodGet || method == http.MethodDelete
+	return method == http.MethodGet || method == http.MethodPut || method == http.MethodDelete
 }
 
 // ListAllGovernancePolicies walks every page; params.Cursor and params.Limit are managed here.
@@ -177,6 +177,29 @@ func (m *Manifold) ListAllThreatDetectionRules(ctx context.Context, params ListT
 	var out []ThreatDetectionRuleSummary
 	for {
 		resp, err := m.ListThreatDetectionRulesWithResponse(ctx, &params)
+		if err != nil {
+			return nil, err
+		}
+		if resp.JSON200 == nil {
+			return nil, NewAPIError(resp.StatusCode(), resp.Body)
+		}
+		out = append(out, resp.JSON200.Data...)
+		if !resp.JSON200.HasNext || resp.JSON200.NextCursor == nil {
+			return out, nil
+		}
+		params.Cursor = resp.JSON200.NextCursor
+	}
+}
+
+// ListAllCostModels walks every page; params.Cursor and params.Limit are managed here.
+func (m *Manifold) ListAllCostModels(ctx context.Context, params ListCostModelsParams) ([]CostModelUsage, error) {
+	limit := maxPageSize
+	params.Limit = &limit
+	params.Cursor = nil
+
+	var out []CostModelUsage
+	for {
+		resp, err := m.ListCostModelsWithResponse(ctx, &params)
 		if err != nil {
 			return nil, err
 		}
@@ -227,8 +250,21 @@ func (e *APIError) Error() string {
 	return msg
 }
 
+// IsNotFound excludes cost_tracking_disabled, a 404 for the whole endpoint rather than the object asked for.
 func IsNotFound(err error) bool {
-	return hasStatus(err, http.StatusNotFound)
+	return hasStatus(err, http.StatusNotFound) && !HasCode(err, CodeCostTrackingDisabled)
+}
+
+const (
+	CodeCostTrackingDisabled = "cost_tracking_disabled"
+	CodeNegotiatedRateExists = "negotiated_rate_exists"
+	CodeListPriceNotFound    = "list_price_not_found"
+)
+
+// HasCode reports whether err is an API problem carrying the given code.
+func HasCode(err error, code string) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.Problem != nil && e.Problem.Code != nil && *e.Problem.Code == code
 }
 
 func IsPreconditionFailed(err error) bool {
