@@ -245,7 +245,7 @@ func (r *governancePolicyResource) Update(ctx context.Context, req resource.Upda
 
 	body, diags := changedFields(ctx, plan, state)
 	resp.Diagnostics.Append(diags...)
-	etag, d := readETag(ctx, req.Private, "governance policy")
+	etag, d := readETag(ctx, req.Private)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -281,7 +281,7 @@ func (r *governancePolicyResource) Update(ctx context.Context, req resource.Upda
 func (r *governancePolicyResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state governancePolicyDetailModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	etag, d := readETag(ctx, req.Private, "governance policy")
+	etag, d := readETag(ctx, req.Private)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
 		return

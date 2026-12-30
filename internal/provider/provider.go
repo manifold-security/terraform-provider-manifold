@@ -138,7 +138,6 @@ func (p *manifoldProvider) Configure(ctx context.Context, req provider.Configure
 func (p *manifoldProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewGovernancePolicyResource,
-		NewThreatDetectionRuleResource,
 		NewNegotiatedRateResource,
 	}
 }
@@ -147,8 +146,6 @@ func (p *manifoldProvider) DataSources(_ context.Context) []func() datasource.Da
 	return []func() datasource.DataSource{
 		NewGovernancePolicyDataSource,
 		NewGovernancePoliciesDataSource,
-		NewThreatDetectionRuleDataSource,
-		NewThreatDetectionRulesDataSource,
 		NewDeviceGroupsDataSource,
 		NewBudgetPoliciesDataSource,
 		NewListPriceDataSource,
