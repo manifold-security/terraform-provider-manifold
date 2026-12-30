@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -32,14 +31,14 @@ func storeETag(ctx context.Context, httpResp *http.Response, private privateStat
 	return private.SetKey(ctx, etagKey, raw)
 }
 
-func readETag(ctx context.Context, private privateReader, what string) (*string, diag.Diagnostics) {
+func readETag(ctx context.Context, private privateReader) (*string, diag.Diagnostics) {
 	raw, diags := private.GetKey(ctx, etagKey)
 	if diags.HasError() {
 		return nil, diags
 	}
 	if len(raw) == 0 {
-		diags.AddError("Missing ETag for "+what,
-			fmt.Sprintf("The last read of this %s returned no ETag, so the change can't be guarded against concurrent edits and was not sent. Run plan again to refresh it.", what))
+		diags.AddError("Missing ETag for governance policy",
+			"The last read of this governance policy returned no ETag, so the change can't be guarded against concurrent edits and was not sent. Run plan again to refresh it.")
 		return nil, diags
 	}
 	var etag string

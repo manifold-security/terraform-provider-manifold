@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,18 +24,10 @@ import (
 
 const fakePageSize = 2
 
-type fakePatch struct {
-	ifMatch string
-	body    map[string]any
-}
-
 // fakeAPI is an in-memory management API for exercising the provider over the plugin protocol.
 type fakeAPI struct {
 	*httptest.Server
-	mu       sync.Mutex
-	rules    map[string]*client.ThreatDetectionRule
-	versions map[string]int
-	noETag   bool
+	mu sync.Mutex
 	// failNext holds statuses served, in order, before "METHOD /path" reaches its handler.
 	failNext map[string][]int
 	groups   []client.CustomDeviceGroup
@@ -48,7 +39,6 @@ type fakeAPI struct {
 	listPrices map[string]client.ListPrice
 	costModels []client.CostModelUsage
 	requests   []string
-	patches    []fakePatch
 	lastQuery  url.Values
 }
 
@@ -56,30 +46,9 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	t.Helper()
 	created := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	f := &fakeAPI{
-		rules:      map[string]*client.ThreatDetectionRule{},
-		versions:   map[string]int{},
 		failNext:   map[string][]int{},
 		rates:      map[string]*client.NegotiatedRate{},
 		listPrices: map[string]client.ListPrice{},
-	}
-	for i, sev := range []string{"high", "medium", "low"} {
-		id := fmt.Sprintf("EXAMPLE-%03d", i+1)
-		f.rules[id] = &client.ThreatDetectionRule{
-			DetectionRuleId:  id,
-			Title:            "Example rule " + strconv.Itoa(i+1),
-			Description:      "An example detection.",
-			Category:         "EXAMPLE",
-			Severity:         sev,
-			Enabled:          true,
-			Owner:            "manifold",
-			TaxonomyMappings: []string{"EXAMPLE-TAXONOMY"},
-			CreatedAt:        created,
-			UpdatedAt:        created,
-			WhatItDetects:    "Example activity.",
-			WhyItMatters:     "It is an example.",
-			PotentialImpact:  "None.",
-		}
-		f.versions[id] = 1
 	}
 
 	mux := http.NewServeMux()
@@ -102,43 +71,6 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 			h(w, r)
 		})
 	}
-
-	api("GET /api/management/v1/threats/detection-rules", f.listRules)
-	api("GET /api/management/v1/threats/detection-rules/{id}", func(w http.ResponseWriter, r *http.Request) {
-		rule, ok := f.rules[r.PathValue("id")]
-		if !ok {
-			problem(w, http.StatusNotFound)
-			return
-		}
-		f.writeRule(w, rule)
-	})
-	api("PATCH /api/management/v1/threats/detection-rules/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		rule, ok := f.rules[id]
-		if !ok {
-			problem(w, http.StatusNotFound)
-			return
-		}
-		var body map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body) == 0 {
-			problem(w, http.StatusBadRequest)
-			return
-		}
-		ifMatch := r.Header.Get("If-Match")
-		f.patches = append(f.patches, fakePatch{ifMatch: ifMatch, body: body})
-		if ifMatch != "" && ifMatch != f.etag(id) {
-			problem(w, http.StatusPreconditionFailed)
-			return
-		}
-		if v, ok := body["enabled"].(bool); ok {
-			rule.Enabled = v
-		}
-		if v, ok := body["severity"].(string); ok {
-			rule.Severity = v
-		}
-		f.versions[id]++
-		f.writeRule(w, rule)
-	})
 
 	api("GET /api/management/v1/devices/groups", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -224,47 +156,6 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	f.Server = httptest.NewServer(mux)
 	t.Cleanup(f.Close)
 	return f
-}
-
-func (f *fakeAPI) etag(id string) string {
-	return fmt.Sprintf(`"v%d"`, f.versions[id])
-}
-
-func (f *fakeAPI) writeRule(w http.ResponseWriter, rule *client.ThreatDetectionRule) {
-	if !f.noETag {
-		w.Header().Set("ETag", f.etag(rule.DetectionRuleId))
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(rule)
-}
-
-func (f *fakeAPI) listRules(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	f.lastQuery = q
-	ids := make([]string, 0, len(f.rules))
-	for id, rule := range f.rules {
-		if want := q["detection_rule_id"]; len(want) > 0 && !slices.Contains(want, id) {
-			continue
-		}
-		if want := q.Get("enabled"); want != "" && want != strconv.FormatBool(rule.Enabled) {
-			continue
-		}
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-
-	start, _ := strconv.Atoi(q.Get("cursor"))
-	end := min(start+fakePageSize, len(ids))
-	page := client.ThreatDetectionRuleList{Data: []client.ThreatDetectionRuleSummary{}}
-	for _, id := range ids[start:end] {
-		page.Data = append(page.Data, ruleSummary(*f.rules[id]))
-	}
-	if end < len(ids) {
-		next := strconv.Itoa(end)
-		page.HasNext, page.NextCursor = true, &next
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(page)
 }
 
 // decodeRate records a rate write and refuses a second rate for the same model and instant, as the API does.
